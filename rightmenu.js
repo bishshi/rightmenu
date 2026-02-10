@@ -175,11 +175,31 @@ function popupMenu() {
                 navigator.clipboard.writeText(el.src);
                 btf.snackbarShow('图片链接复制成功！');
             };
-            rmf.saveAs = () => {
-                const a = document.createElement('a');
-                a.href = el.src;
-                a.download = el.src.split('/').pop();
-                a.click();
+            rmf.saveAs = function () {
+                const imgUrl = el.src;
+                const fileName = imgUrl.split('/').pop().split('?')[0] || 'download.png';
+            
+                // 使用 fetch 获取图片数据，解决跨域导致的直接打开问题
+                fetch(imgUrl)
+                    .then(response => response.blob())
+                    .then(blob => {
+                        const url = window.URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = fileName; // 强制触发下载
+                        a.style.display = 'none';
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        window.URL.revokeObjectURL(url); // 释放内存
+                        btf.snackbarShow('图片保存成功！');
+                    })
+                    .catch(err => {
+                        // 如果 fetch 失败（通常是 CORS 跨域限制），回退到旧方法
+                        console.error('下载失败，尝试新窗口打开:', err);
+                        window.open(imgUrl, '_blank');
+                        btf.snackbarShow('由于跨域限制，已为您在新窗口打开图片');
+                    });
             };
         } else if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
             $('#menu-paste').show();
@@ -227,3 +247,4 @@ if (!(navigator.userAgent.match(/(phone|pad|pod|iPhone|iPod|ios|iPad|Android|Mob
     box.ontouchmove = () => { clearTimeout(timer); timer = 0; };
     box.ontouchend = () => { if (timer) clearTimeout(timer); };
 }
+
